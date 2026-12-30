@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ValidadorLotes.Api/ValidadorLotes.Api.csproj" />
+    <Project Path="src/ValidadorLotes.Domain/ValidadorLotes.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ValidadorLotes.IntegrationTests/ValidadorLotes.IntegrationTests.csproj" />
+    <Project Path="tests/ValidadorLotes.UnitTests/ValidadorLotes.UnitTests.csproj" />
+  </Folder>
+</Solution>
