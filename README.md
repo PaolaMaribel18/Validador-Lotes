@@ -47,10 +47,16 @@ Validador-Lotes/
    dotnet test
    ```
 
+   ![Resultado de dotnet test: 235 pruebas correctas, 0 errores](docs/images/dotnet-test-235.png)
+
 2. **Levantar la API** (aplica automáticamente la migración inicial de SQLite y fija la fecha de proceso para el archivo de ejemplo):
    ```powershell
    dotnet run --project src/ValidadorLotes.Api -- --Validacion:FechaProceso=2027-01-05
    ```
+
+   ![Inicio de la API y aplicación automática de migración EF Core](docs/images/dotnet-run-migracion.png)
+
+   ![API escuchando en http://localhost:5000](docs/images/dotnet-run-listening.png)
 
 > **Configuración alternativa de `FechaProceso`:**
 > - **Variable de entorno en PowerShell:**
@@ -93,6 +99,22 @@ curl.exe http://localhost:5000/api/lotes/LOTE-EJEMPLO-2027
 curl.exe "http://localhost:5000/api/lotes/LOTE-EJEMPLO-2027/ordenes?estado=RECHAZADA"
 ```
 
+**1. Procesar lote (`201 Created`, `yaExistia: false`):**
+
+![Respuesta POST /api/lotes: 201 Created, cabeceras de seguridad y resumen del lote](docs/images/post-lotes-201-created.png)
+
+**2. Reenvío idempotente (`200 OK`, `yaExistia: true`, mismo `procesadoEnUtc`):**
+
+![Respuesta POST /api/lotes idempotente: 200 OK y yaExistia true](docs/images/post-lotes-200-idempotente.png)
+
+**3. Consultar resumen del lote (`GET /api/lotes/{idLote}`):**
+
+![Respuesta GET /api/lotes/{idLote}: resumen del lote procesado](docs/images/get-lote-resumen.png)
+
+**4. Consultar solo órdenes rechazadas (`GET /api/lotes/{idLote}/ordenes?estado=RECHAZADA`):**
+
+![Respuesta GET /api/lotes/{idLote}/ordenes?estado=RECHAZADA con acumulación de motivos](docs/images/get-ordenes-rechazadas.png)
+
 ### Resultado esperado sobre `samples/lote_ejemplo.csv` (`FechaProceso = 2027-01-05`)
 
 | Métrica | Valor |
@@ -104,6 +126,16 @@ curl.exe "http://localhost:5000/api/lotes/LOTE-EJEMPLO-2027/ordenes?estado=RECHA
 | `montoTotalValido` | `1570.95` |
 | `montoTotalRequiereAprobacion` | `75000.00` |
 | `montoValidoPorBanco` | `BG02`: `2` órdenes (`320.20`), `BP01`: `1` orden (`1250.75`) |
+
+### Prueba adicional con `samples/casos_borde.csv` (`FechaProceso = 2027-01-05`)
+
+Valida frontera exacta `50000.00` (`VALIDA`) vs. `50000.01` (`REQUIERE_APROBACION`), normalización de `bp01` → `BP01`, comas entrecomilladas (RFC 4180), RUC privado/público y rechazo de orden `> 50000.00` con moneda inválida:
+
+```powershell
+curl.exe -i -X POST http://localhost:5000/api/lotes -F "idLote=LOTE-BORDE-2027" -F "archivo=@samples/casos_borde.csv"
+```
+
+![Respuesta POST /api/lotes sobre samples/casos_borde.csv: frontera 50000.00 vs 50000.01](docs/images/post-lotes-casos-borde.png)
 
 ### Formato consistente de errores (RFC 9457 `ProblemDetails`)
 
