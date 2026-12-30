@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -12,10 +13,13 @@ using ValidadorLotes.Domain.Validacion;
 
 namespace ValidadorLotes.Api.Features.ProcesarLote;
 
-public static class ProcesarLoteEndpoint
+public static partial class ProcesarLoteEndpoint
 {
     private const int LongitudMaximaIdLote = 100;
     private const int LongitudMaximaNombreArchivo = 255;
+
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex IdLoteSeguroRegex();
 
     public static RouteHandlerBuilder MapProcesarLote(this IEndpointRouteBuilder endpoints)
     {
@@ -53,13 +57,13 @@ public static class ProcesarLoteEndpoint
         IFormCollection form = await httpContext.Request.ReadFormAsync(cancellationToken);
 
         string idLote = form["idLote"].ToString().Trim();
-        if (idLote.Length == 0 || idLote.Length > LongitudMaximaIdLote)
+        if (idLote.Length == 0 || idLote.Length > LongitudMaximaIdLote || !IdLoteSeguroRegex().IsMatch(idLote))
         {
             return ErrorResponses.CrearProblem(
                 httpContext,
                 StatusCodes.Status400BadRequest,
                 "Identificador de lote inválido",
-                $"El campo 'idLote' es obligatorio y no puede superar {LongitudMaximaIdLote} caracteres.",
+                $"El campo 'idLote' es obligatorio, debe tener entre 1 y {LongitudMaximaIdLote} caracteres y admitir solo letras ASCII, números, '.', '_' y '-'.",
                 "ID_LOTE_INVALIDO");
         }
 

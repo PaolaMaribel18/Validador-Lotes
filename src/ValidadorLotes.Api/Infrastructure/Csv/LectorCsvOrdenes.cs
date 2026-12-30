@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using CsvHelper;
 using CsvHelper.Configuration;
+using Microsoft.Extensions.Options;
+using ValidadorLotes.Api.Common;
 using ValidadorLotes.Domain.Entidades;
 
 namespace ValidadorLotes.Api.Infrastructure.Csv;
@@ -30,6 +32,14 @@ public sealed class LectorCsvOrdenes : ILectorCsvOrdenes
         ColumnaBeneficiario,
         ColumnaIdentificacion
     ];
+
+    private readonly IOptions<LimitesSettings> _limitesOptions;
+
+    public LectorCsvOrdenes(IOptions<LimitesSettings> limitesOptions)
+    {
+        ArgumentNullException.ThrowIfNull(limitesOptions);
+        _limitesOptions = limitesOptions;
+    }
 
     public async Task<IReadOnlyList<OrdenEntrada>> LeerAsync(
         Stream stream,
@@ -68,10 +78,16 @@ public sealed class LectorCsvOrdenes : ILectorCsvOrdenes
                 ValidarYMapearEncabezados(csv.HeaderRecord);
 
             var ordenes = new List<OrdenEntrada>();
+            int maximoOrdenes = _limitesOptions.Value.MaximoOrdenesPorLote;
 
             while (await csv.ReadAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                if (ordenes.Count >= maximoOrdenes)
+                {
+                    throw new LimiteOrdenesExcedidoException(maximoOrdenes);
+                }
 
                 if (csv.Parser.Count != cantidadColumnasEncabezado)
                 {
@@ -100,6 +116,10 @@ public sealed class LectorCsvOrdenes : ILectorCsvOrdenes
             return ordenes;
         }
         catch (CsvMalFormadoException)
+        {
+            throw;
+        }
+        catch (LimiteOrdenesExcedidoException)
         {
             throw;
         }

@@ -64,6 +64,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 ex.Message,
                 "ARCHIVO_MAL_FORMADO"),
 
+            LimiteOrdenesExcedidoException ex => (
+                StatusCodes.Status413PayloadTooLarge,
+                "Límite de órdenes excedido",
+                ex.Message,
+                "LIMITE_ORDENES_EXCEDIDO"),
+
             BadHttpRequestException ex when ex.StatusCode == StatusCodes.Status413PayloadTooLarge => (
                 StatusCodes.Status413PayloadTooLarge,
                 "Archivo demasiado grande",

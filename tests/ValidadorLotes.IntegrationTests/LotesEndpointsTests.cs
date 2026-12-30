@@ -211,6 +211,57 @@ public class LotesEndpointsTests
         await VerificarProblemDetailsAsync(response, HttpStatusCode.RequestEntityTooLarge, "ARCHIVO_DEMASIADO_GRANDE");
     }
 
+    [Theory]
+    [InlineData("LOTE 01")]
+    [InlineData("LOTE/01")]
+    [InlineData("LOTE\n01")]
+    [InlineData("LOTE$01")]
+    public async Task Post_IdLoteConCaracteresNoPermitidos_Devuelve400ProblemDetails(string idLoteInvalido)
+    {
+        using var factory = new LotesApiFactory();
+        using HttpClient client = factory.CreateClient();
+
+        byte[] csv = Encoding.UTF8.GetBytes($"{EncabezadoValido}\n{FilaValida}\n");
+        using var form = LotesApiFactory.CrearFormulario(idLoteInvalido, csv);
+        HttpResponseMessage response = await client.PostAsync("/api/lotes", form);
+
+        await VerificarProblemDetailsAsync(response, HttpStatusCode.BadRequest, "ID_LOTE_INVALIDO");
+    }
+
+    [Fact]
+    public async Task Post_CsvExcedeMaximoOrdenesPorLote_Devuelve413ProblemDetails()
+    {
+        using var factory = new LotesApiFactory(maximoOrdenesPorLote: 3);
+        using HttpClient client = factory.CreateClient();
+
+        var sb = new StringBuilder();
+        sb.AppendLine(EncabezadoValido);
+        for (int i = 1; i <= 4; i++)
+        {
+            sb.AppendLine($"ORD-{i:D3},2201456789,3304567812,BP01,100.00,USD,2027-01-05,Beneficiario {i},1710034065");
+        }
+
+        byte[] payload = Encoding.UTF8.GetBytes(sb.ToString());
+        using var form = LotesApiFactory.CrearFormulario("LOTE-MUCHAS-FILAS", payload);
+        HttpResponseMessage response = await client.PostAsync("/api/lotes", form);
+
+        await VerificarProblemDetailsAsync(response, HttpStatusCode.RequestEntityTooLarge, "LIMITE_ORDENES_EXCEDIDO");
+    }
+
+    [Fact]
+    public async Task RespuestasApi_IncluyenCabecerasDeSeguridadContraCacheoPii()
+    {
+        using var factory = new LotesApiFactory();
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync("/api/lotes/no-existe");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Contains("no-cache", response.Headers.Pragma.Select(p => p.Name));
+    }
+
     [Fact]
     public async Task Get_OpenApi_Devuelve200ConRutasDelServicio()
     {
