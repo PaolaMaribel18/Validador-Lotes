@@ -15,7 +15,7 @@
    > "analiza las opciones de arquitectura para este escenario"
    > "y porque no la vertical slice?"
    > "has una tabla comparativa de las arquitecturas propuestas"
-   - **Impacto:** descartó la sobre-ingeniería de 4 capas y fundamentó **Vertical Slice + Dominio Puro (2 proyectos)** para los 3 endpoints y la sesión de revisión en vivo.
+   - **Impacto:** descartó la sobre-ingeniería de 4 capas y fundamentó **Vertical Slice + Dominio Puro (2 proyectos)** para los 3 endpoints.
 
 2. **Planificación y control humano por fase (HITL):**
    > "/plan dame el plan con la opcion de Vertical Slice"
@@ -66,7 +66,6 @@
 - **Cómo lo detecté:** Al solicitar una revisión específica de seguridad enfocada en banca (`"analicemos el tema de seguridad, al ser un servicio de validacion de pagos bancarios+"`).
 - **Cómo lo corregí:** Apliqué la **Opción A**: `Limites:MaximoOrdenesPorLote` (`10 000`) en `LectorCsvOrdenes` (`413 LIMITE_ORDENES_EXCEDIDO`), regex estricto `^[A-Za-z0-9._-]+$` en `idLote` contra *log forging*, cabeceras `Cache-Control: no-store`, `Pragma: no-cache` y `X-Content-Type-Options: nosniff`, y **6 nuevas pruebas de integración** (total: **235 pruebas** en verde).
 
-*(Adicionalmente, antes de iniciar la Fase 1 se detectó un commit previo fuera del flujo HITL acordado y se decidió reiniciar limpio desde `Initial commit` `31cc86f` para mantener un historial incremental real y revisado fase por fase).*
 
 ---
 
@@ -76,7 +75,7 @@ Para ser completamente honesto: **el código fuente C# y las pruebas fueron gene
 
 Mi trabajo directo sin IA se concentró en **dirigir, auditar y validar** el desarrollo en cada fase:
 - **Decisión de arquitectura:** cuestionar la propuesta inicial y elegir **Vertical Slice + Dominio Puro (2 proyectos)** por pragmatismo y claridad en la sesión de revisión.
-- **Gobierno del proceso (HITL):** definir un *gate* humano obligatorio al cierre de cada fase antes de crear cada commit, incluyendo el reinicio limpio desde `Initial commit`.
+- **Gobierno del proceso (HITL):** definir un *gate* humano obligatorio al cierre de cada fase antes de crear cada commit.
 - **Auditoría de decisiones bancarias críticas:** revisar `db/schema.sql` y pedir justificación explícita sobre el almacenamiento `TEXT` vs. `REAL` en SQLite para garantizar exactitud en `decimal`, así como comprender y documentar la configuración de `Validacion:FechaProceso` (`2027-01-05`).
 - **Exigencia de calidad en pruebas:** solicitar las ampliaciones de casos borde bancarios y clásicos hasta llegar a 207 pruebas unitarias.
 - **Auditoría de seguridad bancaria:** detectar brechas propias de un servicio financiero (bombas CSV por filas, *log forging* en `idLote` y cacheo de PII) y decidir implementar su endurecimiento con pruebas de integración adicionales.
@@ -87,3 +86,20 @@ Mi trabajo directo sin IA se concentró en **dirigir, auditar y validar** el des
 ## 5. Estimación del porcentaje del código final generado por la IA
 
 - **`95–100%`** del código fuente y pruebas fue generado inicialmente por la IA, con **`100%` de dirección, revisión crítica por *HITL Gates*, solicitud de correcciones y verificación en vivo realizadas por mí** antes de aprobar cada commit.
+
+---
+
+## 6. Resumen del proceso por fases (Análisis, Planificación, Implementación y Pruebas)
+
+| Etapa | Fase / Commit | Resumen de lo realizado |
+| :--- | :--- | :--- |
+| **Análisis** | Previo a Fase 1 | Revisión de requerimientos técnicos y funcionales, identificación de casos no cubiertos y tabla comparativa de arquitecturas (se descartó Clean de 4 capas y asincronía en favor de **Vertical Slice + Dominio Puro**). |
+| **Planificación** | Previo a Fase 1 | Plan de 7 fases con protocolo **HITL (*Human-in-the-Loop*)** obligatorio por fase, motor de reglas `IReglaValidacionOrden`, `FechaProceso` configurable (`2027-01-05` / `America/Guayaquil`) y persistencia SQLite con montos en `TEXT` exacto (sin `REAL`). |
+| **Implementación** | Fase 1 (`d7c42f4`) | Scaffolding `.NET 10`: `global.json` (`10.0.405`), `ValidadorLotes.slnx`, `.gitignore` (`*.db`) y 4 proyectos (`Domain` sin dependencias externas). |
+| **Implementación** | Fase 2 (`6f7fa74`) | Dominio puro: entidades, códigos de error, `ValidadorIdentificacionEcuatoriana` (Mód 10 / 11), `OpcionesValidacion`, 8 reglas independientes y `ValidadorLote` (cero `float`/`double`). |
+| **Pruebas** | Fase 3 (`d8b5dd5`) | **207 pruebas unitarias (`xUnit`)**: cobertura por regla + casos borde bancarios (`CasosBordeBancariosTests.cs`) y clásicos BVA/nulos (`CasosBordeClasicosTests.cs`). |
+| **Implementación** | Fase 4 (`2d4fce6`) | Infraestructura: `LectorCsvOrdenes` (`CsvHelper`, UTF-8 estricto, BOM), `FechaProcesoProvider`, `AppDbContext` (SQLite, `ValueConverter` `decimal <-> TEXT`), migración EF Core 10 y `db/schema.sql`. |
+| **Implementación** | Fase 5 (`cb07ad9`) | Vertical Slices HTTP (`POST /api/lotes`, `GET /api/lotes/{idLote}`, `GET /api/lotes/{idLote}/ordenes`), `ProblemDetails` RFC 9457, idempotencia transaccional y límites de tamaño (`413`). |
+| **Pruebas** | Fase 6 (`53734d2`) | **22 pruebas de integración** (`WebApplicationFactory` + SQLite real) validando `samples/lote_ejemplo.csv`, `samples/casos_borde.csv`, idempotencia y errores `400`/`404`/`413`/`415`. |
+| **Implementación y Pruebas** | Seguridad (`3aea4bb`) | Endurecimiento bancario: `MaximoOrdenesPorLote` (`10 000`), regex estricto en `idLote`, cabeceras `no-store`/`no-cache`/`nosniff` y **+6 pruebas de integración** (**235/235 en verde**). |
+| **Documentación y Verificación** | Fase 7 (`35af5dc`) + Manual | `README.md` (2 comandos para Windows PowerShell), `BITACORA_IA.md` y prueba manual en vivo (`dotnet run` + `curl.exe`) comprobando `201 Created`, `200 OK` idempotente, `GET` resumen y filtro `?estado=RECHAZADA`. |
